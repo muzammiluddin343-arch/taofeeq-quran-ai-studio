@@ -42,6 +42,9 @@ jobs:
           python-version: "3.11"
           cache: pip
 
+      - name: Check Python syntax
+        run: python -m compileall -q src
+
       - name: Install FFmpeg
         run: |
           sudo apt-get update
