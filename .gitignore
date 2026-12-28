@@ -1,0 +1,13 @@
+# Generated files
+output/
+temp/
+*.mp3
+*.mp4
+*.srt
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
