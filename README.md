@@ -30,7 +30,7 @@ In this GitHub repository, open **Settings -> Secrets and variables -> Actions -
 
 Never paste API keys into source files, README, issues, or chat messages. Keep the repository private if your scripts or brand assets should not be public.
 
-ElevenLabs v3 supports Urdu. Select a voice you have permission to use and test its pronunciation of Islamic names before full production.
+ElevenLabs v3 supports Urdu and expressive audio tags. Select a voice you have permission to use and test its pronunciation of Islamic names before full production. The workflow uses the v3 model so Urdu support and emotional direction are available.
 
 ## 2. Add your script
 
@@ -52,7 +52,7 @@ The storyboard prompt tells Gemini not to invent references. Still, review outpu
 6. Keep render_video set to false.
 7. Run the workflow and download the artifact named taofeeq-quran-video-output.
 
-This first stage uses Gemini to create the storyboard only; it does not call ElevenLabs or Runway.
+This first stage uses Gemini 3.8 Flash to create the storyboard only; it does not call ElevenLabs or Runway. Gemini 3.8 Flash supports structured JSON outputs, which the pipeline uses for predictable scene planning.
 
 ## 4. Render a short video test
 
@@ -71,6 +71,7 @@ To render every generated scene, set max_scenes to 0. This may use substantially
 - output/storyboard.json - scenes, voice emotions, camera directions and visual prompts.
 - output/review-notes.txt - references or claims requiring human review.
 - output/captions.srt - generated Roman Urdu subtitle timings.
+- output/references.srt - scene references shown near the end of each scene.
 - output/taofeeq-quran.mp4 - final vertical video when render_video is true.
 
 The workflow uploads output as a GitHub Actions artifact for 7 days.
@@ -88,9 +89,9 @@ The workflow uploads output as a GitHub Actions artifact for 7 days.
 ## Technical notes
 
 - GitHub Actions runs the pipeline; it is not the video-generation model.
-- Gemini creates a structured storyboard.
-- ElevenLabs provides speech generation.
-- Runway provides text-to-video generation.
+- Gemini 3.8 Flash creates a structured storyboard using the current Interactions API.
+- ElevenLabs v3 provides Urdu speech generation with emotional audio tags.
+- Runway Seedance 2.5 provides text-to-video generation.
 - FFmpeg joins clips, matches narration, burns subtitles and exports MP4.
 - The initial workflow is manual-dispatch only. It does not publish automatically to YouTube.
 
