@@ -255,19 +255,26 @@ def caption_chunks(text: str, max_chars: int = 42) -> list[str]:
     return chunks or [text.strip()]
 
 
-def write_subtitles(plan: dict[str, Any], durations: list[float], path: Path) -> None:
+def write_subtitles(
+    plan: dict[str, Any],
+    scene_durations: list[float],
+    speech_durations: list[float],
+    path: Path,
+) -> None:
     entries: list[str] = []
     cursor = 0.0
     sequence = 1
-    for scene, scene_duration in zip(plan["scenes"], durations):
+    for scene, scene_duration, speech_duration in zip(
+        plan["scenes"], scene_durations, speech_durations
+    ):
         chunks = caption_chunks(scene["narration"])
         weights = [max(1, len(chunk.split())) for chunk in chunks]
         total_weight = sum(weights)
         local = 0.0
         for chunk, weight in zip(chunks, weights):
-            span = scene_duration * weight / total_weight
+            span = speech_duration * weight / total_weight
             start = cursor + local
-            end = cursor + min(scene_duration, local + span)
+            end = cursor + min(speech_duration, local + span)
             entries.append(
                 f"{sequence}\n{srt_time(start)} --> {srt_time(end)}\n{chunk}\n"
             )
@@ -277,18 +284,42 @@ def write_subtitles(plan: dict[str, Any], durations: list[float], path: Path) ->
     path.write_text("\n".join(entries), encoding="utf-8")
 
 
-def make_scene_video(clip: Path, audio: Path, target: Path) -> float:
+def write_reference_subtitles(
+    plan: dict[str, Any], scene_durations: list[float], path: Path
+) -> None:
+    entries: list[str] = []
+    cursor = 0.0
+    sequence = 1
+    for scene, duration in zip(plan["scenes"], scene_durations):
+        reference = str(scene.get("reference", "")).strip()
+        if reference:
+            start = cursor + max(0.0, duration - 2.5)
+            end = cursor + duration
+            entries.append(
+                f"{sequence}\n{srt_time(start)} --> {srt_time(end)}\n{reference}\n"
+            )
+            sequence += 1
+        cursor += duration
+    path.write_text("\n".join(entries), encoding="utf-8")
+
+
+def make_scene_video(
+    clip: Path, audio: Path, target: Path, pause_after_seconds: float
+) -> tuple[float, float]:
+    speech_duration = media_duration(audio)
+    pause = min(4.0, max(0.0, float(pause_after_seconds)))
     run_checked([
         "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(clip), "-i", str(audio),
         "-map", "0:v:0", "-map", "1:a:0",
         "-vf", "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,fps=30",
+        "-af", f"apad=pad_dur={pause:.2f}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-c:a", "aac", "-b:a", "160k", "-shortest", str(target),
     ])
-    return media_duration(target)
+    return media_duration(target), speech_duration
 
 
-def assemble_video(scene_files: list[Path], plan: dict[str, Any], durations: list[float]) -> Path:
+def assemble_video(\n    scene_files: list[Path],\n    plan: dict[str, Any],\n    durations: list[float],\n    speech_durations: list[float],\n) -> Path:
     concat_file = OUTPUT / "concat.txt"
     concat_file.write_text(
         "".join(f"file '{path.resolve().as_posix()}'\n" for path in scene_files),
@@ -302,7 +333,9 @@ def assemble_video(scene_files: list[Path], plan: dict[str, Any], durations: lis
     ])
 
     subtitles = OUTPUT / "captions.srt"
-    write_subtitles(plan, durations, subtitles)
+    references = OUTPUT / "references.srt"
+    write_subtitles(plan, durations, speech_durations, subtitles)
+    write_reference_subtitles(plan, durations, references)
     final = OUTPUT / "taofeeq-quran.mp4"
 
     filters = (
@@ -311,6 +344,8 @@ def assemble_video(scene_files: list[Path], plan: dict[str, Any], durations: lis
         "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
         "text='TAOFEEQ QURAN':x=34:y=32:fontsize=30:fontcolor=0xE7C56C:"
         "box=1:boxcolor=0x10392F@0.65:boxborderw=10,"
+        f"subtitles={references.as_posix()}:"
+        "force_style='FontName=DejaVu Sans,FontSize=12,Outline=2,Shadow=1,Alignment=8,MarginV=70',"
         f"subtitles={subtitles.as_posix()}:"
         "force_style='FontName=DejaVu Sans,FontSize=18,Outline=2,Shadow=1,MarginV=70'"
     )
@@ -367,6 +402,7 @@ def main() -> int:
 
     rendered_files: list[Path] = []
     durations: list[float] = []
+    speech_durations: list[float] = []
     total = len(plan["scenes"])
 
     for number, scene in enumerate(plan["scenes"], start=1):
@@ -379,12 +415,15 @@ def main() -> int:
         generate_clip(scene, clip_path)
 
         scene_video = OUTPUT / f"{scene['id']}-rendered.mp4"
-        duration = make_scene_video(clip_path, voice_path, scene_video)
+        duration, speech_duration = make_scene_video(
+            clip_path, voice_path, scene_video, scene.get("pause_after_seconds", 0.4)
+        )
         rendered_files.append(scene_video)
         durations.append(duration)
+        speech_durations.append(speech_duration)
 
     print("Step 4: Assemble vertical MP4...")
-    final = assemble_video(rendered_files, plan, durations)
+    final = assemble_video(rendered_files, plan, durations, speech_durations)
     print(f"SUCCESS: {final}")
     return 0
 
