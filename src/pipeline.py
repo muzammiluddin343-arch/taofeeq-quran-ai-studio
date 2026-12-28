@@ -158,10 +158,9 @@ def generate_voice(scene: dict[str, Any], destination: Path) -> None:
     emotion = str(scene.get("emotion", "calm")).lower()
     tag = EMOTION_TAGS.get(emotion, "[calm]")
     direction = str(scene.get("delivery_direction", "")).strip()
-    # The audio tag steers acting; the direction is not spoken as extra dialogue.
-    spoken_text = f"{tag} {scene['narration']}"
-    if direction:
-        spoken_text = f"{tag} {scene['narration']}"
+    # Natural-language audio tags guide acting; they are not spoken as dialogue.
+    direction_tag = f"[{direction[:140]}]" if direction else "[clear, warm Urdu narration]"
+    spoken_text = f"{direction_tag} {tag} {scene['narration']}"
 
     response = requests.post(
         f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
@@ -319,7 +318,12 @@ def make_scene_video(
     return media_duration(target), speech_duration
 
 
-def assemble_video(\n    scene_files: list[Path],\n    plan: dict[str, Any],\n    durations: list[float],\n    speech_durations: list[float],\n) -> Path:
+def assemble_video(
+    scene_files: list[Path],
+    plan: dict[str, Any],
+    durations: list[float],
+    speech_durations: list[float],
+) -> Path:
     concat_file = OUTPUT / "concat.txt"
     concat_file.write_text(
         "".join(f"file '{path.resolve().as_posix()}'\n" for path in scene_files),
