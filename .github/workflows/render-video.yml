@@ -1,0 +1,88 @@
+name: Generate TAOFEEQ QURAN Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      script_path:
+        description: Path to the Roman Urdu script file
+        required: true
+        default: scripts/episode.txt
+        type: string
+      max_scenes:
+        description: Scenes to generate (2 for test; 0 for all)
+        required: true
+        default: "2"
+        type: string
+      render_video:
+        description: Generate paid voice and video clips after planning
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tq-video-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: Build Islamic animated episode
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate storyboard only
+        if: ${{ inputs.render_video == false }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.8-flash
+          SCRIPT_PATH: ${{ inputs.script_path }}
+          MAX_SCENES: ${{ inputs.max_scenes }}
+        run: |
+          python src/pipeline.py --script "$SCRIPT_PATH" --max-scenes "$MAX_SCENES" --plan-only
+
+      - name: Generate Urdu voice, animated clips and MP4
+        if: ${{ inputs.render_video == true }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.8-flash
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          ELEVENLABS_MODEL_ID: eleven_v3
+          RUNWAYML_API_SECRET: ${{ secrets.RUNWAYML_API_SECRET }}
+          RUNWAY_MODEL: seedance2_5
+          RUNWAY_RATIO: "720:1280"
+          SCRIPT_PATH: ${{ inputs.script_path }}
+          MAX_SCENES: ${{ inputs.max_scenes }}
+        run: |
+          python src/pipeline.py --script "$SCRIPT_PATH" --max-scenes "$MAX_SCENES" --render
+
+      - name: Upload storyboard and video output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: taofeeq-quran-video-output
+          path: output/
+          if-no-files-found: warn
+          retention-days: 7
