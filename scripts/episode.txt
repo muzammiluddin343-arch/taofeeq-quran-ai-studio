@@ -1,0 +1,21 @@
+TITLE: Sabr Aur Namaz
+
+HOOK:
+Kabhi aisa waqt aata hai jab mushkilein insaan ko gher leti hain. Aise waqt mein momin ko kis cheez se madad leni chahiye?
+
+MAIN SCRIPT:
+Allah Ta'ala Qur'an-e-Kareem mein humein sabr aur namaz ke zariye madad talab karne ki taleem deta hai.
+
+Sabr ka matlab sirf chup rehna nahi, balki Allah ki ita'at par qayam rehna, gunah se bachna aur mushkil waqt mein himmat na haarna hai.
+
+Namaz momin ka Allah se talluq mazboot karti hai. Jab hum pareshan hon, toh Allah ki taraf rujoo karein, dua karein aur halal asbaab ikhtiyar karein.
+
+Qur'anic reference: Surah Al-Baqarah, Ayat 153.
+
+ENDING:
+Aaj apne aap se wada karein ke mushkil ho ya aasani, hum namaz aur sabr ko apni zindagi ka hissa banayenge.
+
+Allah Ta'ala humein sabr, istiqamat aur namaz ki pabandi ata farmaye. Aameen.
+
+EDITOR NOTE:
+Yeh sirf demo script hai. Apni episode script is file mein replace karein. Qur'anic Arabic text ko AI se generate na karwayein; verified mushaf se editing ke waqt add karein.
